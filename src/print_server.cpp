@@ -11,6 +11,11 @@ PrintServer::PrintServer(BluetoothManager& bluetooth)
       status_mutex_(xSemaphoreCreateMutex()) {}
 
 void PrintServer::begin() {
+  if (xTaskCreate(printTask, "print-worker", 4096, this, 1,
+                  &print_task_handle_) != pdPASS) {
+    Serial.println("[TCP] Gagal membuat print worker");
+    return;
+  }
   server_.begin();
   server_.setNoDelay(true);
   started_ = true;
@@ -60,15 +65,20 @@ void PrintServer::acceptClient() {
   Serial.printf("[TCP] Job #%lu diterima dari %s\n",
                 static_cast<unsigned long>(job_count_),
                 client_.remoteIP().toString().c_str());
-  if (xTaskCreate(printTask, "print-job", 4096, this, 1, nullptr) != pdPASS) {
+  if (print_task_handle_ == nullptr) {
     closeClient(false, "gagal membuat print task");
+    return;
   }
+  xTaskNotifyGive(print_task_handle_);
 }
 
 void PrintServer::processCurrentJob() {
   uint8_t buffer[kPrintBufferSize];
   while (job_active_) {
     if (!client_.connected() && client_.available() == 0) {
+      if (job_bytes_ > 0) {
+        bluetooth_.flush();
+      }
       closeClient(true, "selesai");
       break;
     }
@@ -93,7 +103,12 @@ void PrintServer::processCurrentJob() {
         }
       }
     } else if (millis() - last_data_ms_ >= kClientIdleTimeoutMs) {
-      closeClient(false, "TCP idle timeout");
+      if (job_bytes_ > 0) {
+        bluetooth_.flush();
+        closeClient(true, "selesai setelah idle");
+      } else {
+        closeClient(false, "TCP idle timeout tanpa data");
+      }
       break;
     }
     vTaskDelay(pdMS_TO_TICKS(1));
@@ -122,8 +137,10 @@ void PrintServer::closeClient(bool success, const char* reason) {
 
 void PrintServer::printTask(void* parameter) {
   auto* server = static_cast<PrintServer*>(parameter);
-  server->processCurrentJob();
-  vTaskDelete(nullptr);
+  while (true) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    server->processCurrentJob();
+  }
 }
 
 }  // namespace maxsi

@@ -1,5 +1,7 @@
 #include "web_server.h"
 
+#include "BTAddress.h"
+
 #include <WiFi.h>
 
 #include "app_config.h"
@@ -27,7 +29,7 @@ label{display:block;font-size:.85rem;margin:10px 0 4px}input,select,button{box-s
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function msg(t){const e=$('#message');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',3500)}
 async function api(url,opt){const r=await fetch(url,opt),j=await r.json();if(!r.ok)throw Error(j.message||'Permintaan gagal');return j}
-async function status(){try{const s=await api('/api/status');const wifiState=s.wifi.connected?'Terhubung':s.wifi.connecting?'Menghubungkan…':'Terputus';const btState=s.bluetooth.connected?'Terhubung':s.bluetooth.connecting?'Menghubungkan…':'Terputus';$('#status').innerHTML=`<div class="row"><span>WiFi</span><b class="${s.wifi.connected?'ok':'bad'}">${wifiState}</b></div><div class="row"><span>IP LAN</span><b>${esc(s.wifi.ip||'-')}</b></div><div class="row"><span>Setup AP</span><b>${s.wifi.ap?esc(s.wifi.ap_ssid):'Nonaktif'}</b></div><div class="row"><span>Printer</span><b class="${s.bluetooth.connected?'ok':'bad'}">${btState}</b></div><div class="row"><span>Nama printer</span><b>${esc(s.bluetooth.name||'-')}</b></div><div class="row"><span>TCP :9100</span><b>${s.print.busy?'Sibuk':'Siap'}</b></div><div class="row"><span>Jumlah job</span><b>${s.print.jobs}</b></div><div class="row"><span>Job terakhir</span><b class="${s.print.last_ok?'ok':'bad'}">${esc(s.print.last_result)}</b></div><div class="row"><span>Free heap</span><b>${s.system.free_heap} B</b></div><div class="row"><span>Uptime</span><b>${Math.floor(s.system.uptime/60)} menit</b></div>`;if(!$('#wifiForm [name=ssid]').value)$('#wifiForm [name=ssid]').value=s.wifi.ssid||'';if(!$('#printerForm [name=name]').value)$('#printerForm [name=name]').value=s.bluetooth.name||'';if(!$('#printerForm [name=mac]').value)$('#printerForm [name=mac]').value=s.bluetooth.mac||''}catch(e){msg(e.message)}}
+async function status(){try{const s=await api('/api/status');const wifiState=s.wifi.connected?'Terhubung':s.wifi.connecting?'Menghubungkan…':'Terputus';const btState=s.bluetooth.connected?'Terhubung':s.bluetooth.connecting?'Menghubungkan…':'Terputus';$('#status').innerHTML=`<div class="row"><span>WiFi</span><b class="${s.wifi.connected?'ok':'bad'}">${wifiState}</b></div><div class="row"><span>IP LAN</span><b>${esc(s.wifi.ip||'-')}</b></div><div class="row"><span>Setup AP</span><b>${s.wifi.ap?esc(s.wifi.ap_ssid):'Nonaktif'}</b></div><div class="row"><span>Printer</span><b class="${s.bluetooth.connected?'ok':'bad'}">${btState}</b></div><div class="row"><span>Nama printer</span><b>${esc(s.bluetooth.name||'-')}</b></div><div class="row"><span>TCP :9100</span><b>${s.print.busy?'Sibuk':'Siap'}</b></div><div class="row"><span>Jumlah job</span><b>${s.print.jobs}</b></div><div class="row"><span>Job terakhir</span><b class="${s.print.last_ok?'ok':'bad'}">${esc(s.print.last_result)}</b></div><div class="row"><span>Free heap</span><b>${s.system.free_heap} B</b></div><div class="row"><span>Minimum free heap</span><b>${s.system.min_free_heap} B</b></div><div class="row"><span>Uptime</span><b>${Math.floor(s.system.uptime/60)} menit</b></div>`;if(!$('#wifiForm [name=ssid]').value)$('#wifiForm [name=ssid]').value=s.wifi.ssid||'';if(!$('#printerForm [name=name]').value)$('#printerForm [name=name]').value=s.bluetooth.name||'';if(!$('#printerForm [name=mac]').value)$('#printerForm [name=mac]').value=s.bluetooth.mac||''}catch(e){msg(e.message)}}
 function body(form){return new URLSearchParams(new FormData(form))}
 $('#showWifiPassword').onchange=e=>{$('#wifiPassword').type=e.target.checked?'text':'password'};
 $('#wifiForm').onsubmit=async e=>{e.preventDefault();try{const j=await api('/api/wifi',{method:'POST',body:body(e.target)});msg(j.message)}catch(x){msg(x.message)}};
@@ -134,6 +136,7 @@ void WebConfigServer::handleStatus() {
   json += ",\"last_result\":\"";
   json += jsonEscape(print_server_.lastResult()) + "\"},";
   json += "\"system\":{\"free_heap\":" + String(ESP.getFreeHeap());
+  json += ",\"min_free_heap\":" + String(ESP.getMinFreeHeap());
   json += ",\"uptime\":" + String(millis() / 1000) + "}}";
   server_.send(200, "application/json", json);
 }

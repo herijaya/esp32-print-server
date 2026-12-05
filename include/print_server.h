@@ -34,6 +34,7 @@ class PrintServer {
   bool started_ = false;
   volatile bool job_active_ = false;
   volatile bool last_job_ok_ = true;
+  TaskHandle_t print_task_handle_ = nullptr;
   SemaphoreHandle_t status_mutex_ = nullptr;
   char last_result_[96] = "Belum ada print job";
 };

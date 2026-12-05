@@ -321,7 +321,9 @@ esp32-bluetooth-tcp-ip-printer/
 Phase 1 is in development. The Bluetooth SPP gateway, authenticated dashboard,
 dynamic WiFi configuration, Bluetooth printer selection, background reconnect,
 mDNS hostname, and isolated print-job processing are implemented and compile
-successfully.
+successfully. The Bluetooth data path uses the native ESP-IDF SPP initiator,
+event-driven congestion flow control, staged reconnect backoff, and TCP
+streaming without a fixed total job-size limit.
 
 ## Developer
 

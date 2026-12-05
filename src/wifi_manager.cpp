@@ -24,6 +24,7 @@ void WifiManager::begin() {
   WiFi.setAutoReconnect(true);
   WiFi.persistent(false);
   WiFi.setSleep(false);
+  WiFi.setTxPower(WIFI_POWER_11dBm);
   if (config_.hasWifi()) {
     connect();
   } else {
@@ -129,7 +130,7 @@ void WifiManager::startAccessPoint() {
     Serial.println("[WiFi] ERROR: softAP gagal dimulai");
     return;
   }
-  WiFi.setTxPower(WIFI_POWER_19_5dBm);
+  WiFi.setTxPower(WIFI_POWER_11dBm);
   ap_active_ = true;
   ap_stop_at_ms_ = 0;
   Serial.printf("[WiFi] Setup AP aktif: %s\n", ap_ssid_.c_str());
@@ -138,7 +139,6 @@ void WifiManager::startAccessPoint() {
                 WiFi.softAPmacAddress().c_str(),
                 static_cast<int>(WiFi.channel()),
                 static_cast<int>(WiFi.getTxPower()));
-  Serial.printf("[WiFi] Setup password: %s\n", ap_password_.c_str());
 }
 
 void WifiManager::stopAccessPoint() {
@@ -146,6 +146,9 @@ void WifiManager::stopAccessPoint() {
     return;
   }
   WiFi.softAPdisconnect(true);
+  if (config_.hasWifi()) {
+    WiFi.mode(WIFI_STA);
+  }
   ap_active_ = false;
   ap_stop_at_ms_ = 0;
   Serial.println("[WiFi] Setup AP dinonaktifkan; dashboard tetap aktif di LAN");

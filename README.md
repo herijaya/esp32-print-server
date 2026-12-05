@@ -77,7 +77,7 @@ ESP32 bertindak sebagai transparent gateway. Data cetakan diteruskan tanpa mengu
 | WiFi.h | Koneksi WiFi |
 | WiFiManager | Captive portal dan konfigurasi WiFi |
 | WebServer.h | Web configuration server |
-| BluetoothSerial.h | Bluetooth Classic SPP |
+| ESP-IDF Bluedroid SPP API | Bluetooth Classic SPP initiator dengan flow-control event-driven |
 | Preferences.h | Penyimpanan konfigurasi |
 | LittleFS.h | Penyimpanan aset web jika diperlukan |
 | ESPmDNS.h | Hostname jaringan lokal |
@@ -392,7 +392,9 @@ pio device monitor -b 115200
 
 ## Project Status
 
-Phase 1 in development — core Bluetooth SPP gateway sudah dapat dikompilasi.
+Phase 1 in development — gateway memakai native ESP-IDF SPP initiator,
+flow-control congestion event-driven, reconnect bertahap, dan streaming TCP
+tanpa batas ukuran total job.
 
 ### Menjalankan Phase 1
 
