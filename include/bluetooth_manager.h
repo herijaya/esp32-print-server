@@ -41,6 +41,7 @@ class BluetoothManager {
   static void sppCallback(esp_spp_cb_event_t event, esp_spp_cb_param_t* param);
   bool scheduleConnect();
   void connectionFailed(const char* reason);
+  void disconnectForRecovery(const char* reason);
   void handleGapEvent(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t* param);
   void handleSppEvent(esp_spp_cb_event_t event, esp_spp_cb_param_t* param);
   void addScanResult(const esp_bt_gap_cb_param_t::disc_res_param& result);

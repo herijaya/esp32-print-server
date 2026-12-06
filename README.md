@@ -39,6 +39,8 @@ dibuat oleh aplikasi kasir.
   antarkasir tidak tercampur.
 - Jika printer terputus atau pengiriman Bluetooth gagal, job aktif dihentikan
   dan seluruh antrean menunggu direset agar job parsial tidak diulang.
+- Congestion Bluetooth ditunggu maksimal 15 detik. Jika tidak pulih, sesi SPP
+  diputus paksa agar reconnect dapat membuat koneksi yang bersih.
 
 ## Perangkat yang dibutuhkan
 

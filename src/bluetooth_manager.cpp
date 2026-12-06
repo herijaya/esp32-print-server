@@ -12,7 +12,7 @@
 namespace maxsi {
 namespace {
 constexpr size_t kSppChunkSize = 256;
-constexpr uint32_t kWriteTimeoutMs = 5000;
+constexpr uint32_t kWriteTimeoutMs = 15000;
 constexpr uint32_t kConnectTimeoutMs = 15000;
 
 String addressToString(const uint8_t* address) {
@@ -77,7 +77,10 @@ bool BluetoothManager::connected() const { return connected_; }
 
 size_t BluetoothManager::write(const uint8_t* data, size_t length) {
   if (!data || !length || !connected_ || !spp_handle_) return 0;
-  if (xSemaphoreTake(write_mutex_, pdMS_TO_TICKS(kWriteTimeoutMs)) != pdTRUE) return 0;
+  if (xSemaphoreTake(write_mutex_, pdMS_TO_TICKS(kWriteTimeoutMs)) != pdTRUE) {
+    disconnectForRecovery("mutex write Bluetooth timeout");
+    return 0;
+  }
   size_t total = 0;
   while (total < length && connected_) {
     const size_t chunk = min(kSppChunkSize, length - total);
@@ -112,6 +115,9 @@ size_t BluetoothManager::write(const uint8_t* data, size_t length) {
     total += chunk;
   }
   xSemaphoreGive(write_mutex_);
+  if (total != length) {
+    disconnectForRecovery("congestion/write Bluetooth tidak pulih");
+  }
   return total;
 }
 
@@ -195,6 +201,25 @@ void BluetoothManager::connectionFailed(const char* reason) {
   Serial.printf("[BT] %s; retry tetap %lu detik dari percobaan terakhir\n",
                 reason,
                 static_cast<unsigned long>(kBluetoothReconnectIntervalMs / 1000));
+}
+
+void BluetoothManager::disconnectForRecovery(const char* reason) {
+  const uint32_t handle = spp_handle_;
+  connected_ = false;
+  connecting_ = false;
+  spp_handle_ = 0;
+  last_attempt_ms_ = millis();
+  xEventGroupClearBits(events_, kWritableBit);
+  xEventGroupSetBits(events_, kDisconnectedBit);
+  Serial.printf("[BT] %s; sesi SPP diputus untuk recovery\n", reason);
+
+  if (handle != 0) {
+    const esp_err_t result = esp_spp_disconnect(handle);
+    if (result != ESP_OK) {
+      Serial.printf("[BT] esp_spp_disconnect gagal: %d\n",
+                    static_cast<int>(result));
+    }
+  }
 }
 
 void BluetoothManager::gapCallback(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t* param) {
