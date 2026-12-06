@@ -27,14 +27,18 @@ dibuat oleh aplikasi kasir.
 - Bluetooth Classic SPP initiator berbasis API native ESP-IDF.
 - Streaming data tanpa batas tetap untuk ukuran total job.
 - Flow-control berdasarkan event SPP agar data menunggu ketika printer sibuk.
-- Reconnect WiFi dan Bluetooth dengan interval tetap 35 detik.
-- Percobaan reconnect WiFi dan Bluetooth bergantian jika keduanya terputus.
+- Reconnect WiFi setiap 30 detik dan Bluetooth setiap 40 detik.
+- Percobaan reconnect tidak dijalankan bersamaan; yang jatuh tempo menunggu
+  percobaan koneksi aktif selesai.
 - Setup WiFi dan pemilihan printer melalui dashboard web.
 - Konfigurasi disimpan di NVS.
 - DHCP dan hostname lokal `maxsi-print.local`.
 - Dashboard memakai HTTP Digest Authentication.
 - Setup AP serta Bluetooth ESP32 tidak dibiarkan terbuka setelah konfigurasi.
-- Satu print job aktif pada satu waktu agar data antarkasir tidak tercampur.
+- Print job bersamaan masuk antrean FIFO dan diteruskan satu per satu agar data
+  antarkasir tidak tercampur.
+- Jika printer terputus atau pengiriman Bluetooth gagal, job aktif dihentikan
+  dan seluruh antrean menunggu direset agar job parsial tidak diulang.
 
 ## Perangkat yang dibutuhkan
 
@@ -140,9 +144,10 @@ Jangan mengirim PDF, PostScript, IPP, LPD, atau halaman HTML langsung ke port
 
 ## Cara kerja pengiriman
 
-Satu koneksi TCP dianggap sebagai satu print job. Data dibaca menggunakan buffer
-tetap dan diteruskan secara bertahap ke SPP. Ketika buffer Bluetooth penuh,
-pembacaan TCP menunggu sampai event congestion menyatakan jalur siap kembali.
+Satu koneksi TCP dianggap sebagai satu print job. Hingga tiga koneksi berikutnya
+dapat menunggu saat satu job sedang dicetak. Data dibaca menggunakan buffer tetap
+dan diteruskan secara bertahap ke SPP. Ketika buffer Bluetooth penuh, pembacaan
+TCP menunggu sampai event congestion menyatakan jalur siap kembali.
 
 Ukuran chunk internal bukan batas ukuran nota. Aplikasi boleh mengirim job yang
 lebih besar selama koneksi tetap aktif. Firmware tidak menyimpan seluruh nota di

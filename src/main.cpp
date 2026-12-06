@@ -19,44 +19,38 @@ maxsi::WebConfigServer web_server(config_manager, wifi_manager,
 enum class ReconnectTarget { kWifi, kBluetooth };
 
 ReconnectTarget next_reconnect_target = ReconnectTarget::kWifi;
-uint32_t last_coordinated_attempt_ms = 0;
 
 void coordinateReconnects() {
   const uint32_t now = millis();
   const bool wifi_needed = wifi_manager.reconnectNeeded();
   const bool bluetooth_needed = bluetooth_manager.reconnectNeeded();
+  const bool wifi_due = wifi_manager.reconnectDue(now);
+  const bool bluetooth_due = bluetooth_manager.reconnectDue(now);
 
   if (!wifi_needed && !bluetooth_needed) return;
 
-  if (wifi_needed && bluetooth_needed) {
-    if (now - last_coordinated_attempt_ms < maxsi::kReconnectIntervalMs) return;
+  // Jangan memulai percobaan radio kedua sebelum percobaan aktif selesai.
+  if (wifi_manager.connecting() || bluetooth_manager.connecting()) return;
 
+  if (wifi_due && bluetooth_due) {
     if (next_reconnect_target == ReconnectTarget::kWifi) {
-      if (!wifi_manager.reconnectDue(now)) return;
       if (wifi_manager.requestReconnect()) {
-        last_coordinated_attempt_ms = now;
         next_reconnect_target = ReconnectTarget::kBluetooth;
-        Serial.println("[Reconnect] WiFi dicoba; giliran berikutnya Bluetooth");
+        Serial.println("[Reconnect] WiFi dicoba; Bluetooth menunggu");
       }
     } else {
-      if (!bluetooth_manager.reconnectDue(now)) return;
       if (bluetooth_manager.requestReconnect()) {
-        last_coordinated_attempt_ms = now;
         next_reconnect_target = ReconnectTarget::kWifi;
-        Serial.println("[Reconnect] Bluetooth dicoba; giliran berikutnya WiFi");
+        Serial.println("[Reconnect] Bluetooth dicoba; WiFi menunggu");
       }
     }
     return;
   }
 
-  if (wifi_needed && wifi_manager.reconnectDue(now) &&
-      wifi_manager.requestReconnect()) {
-    last_coordinated_attempt_ms = now;
+  if (wifi_due && wifi_manager.requestReconnect()) {
     next_reconnect_target = ReconnectTarget::kBluetooth;
     Serial.println("[Reconnect] WiFi dicoba ulang");
-  } else if (bluetooth_needed && bluetooth_manager.reconnectDue(now) &&
-             bluetooth_manager.requestReconnect()) {
-    last_coordinated_attempt_ms = now;
+  } else if (bluetooth_due && bluetooth_manager.requestReconnect()) {
     next_reconnect_target = ReconnectTarget::kWifi;
     Serial.println("[Reconnect] Bluetooth dicoba ulang");
   }

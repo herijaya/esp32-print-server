@@ -150,7 +150,7 @@ bool BluetoothManager::reconnectNeeded() const {
 
 bool BluetoothManager::reconnectDue(uint32_t now_ms) const {
   return reconnectNeeded() && !connecting_ &&
-         now_ms - last_attempt_ms_ >= kReconnectIntervalMs;
+         now_ms - last_attempt_ms_ >= kBluetoothReconnectIntervalMs;
 }
 
 bool BluetoothManager::requestReconnect() { return scheduleConnect(); }
@@ -194,7 +194,7 @@ void BluetoothManager::connectionFailed(const char* reason) {
   spp_handle_ = 0;
   Serial.printf("[BT] %s; retry tetap %lu detik dari percobaan terakhir\n",
                 reason,
-                static_cast<unsigned long>(kReconnectIntervalMs / 1000));
+                static_cast<unsigned long>(kBluetoothReconnectIntervalMs / 1000));
 }
 
 void BluetoothManager::gapCallback(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t* param) {

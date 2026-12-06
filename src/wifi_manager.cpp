@@ -96,7 +96,7 @@ bool WifiManager::reconnectNeeded() const {
 
 bool WifiManager::reconnectDue(uint32_t now_ms) const {
   return reconnectNeeded() && !connecting_ &&
-         now_ms - last_attempt_ms_ >= kReconnectIntervalMs;
+         now_ms - last_attempt_ms_ >= kWifiReconnectIntervalMs;
 }
 
 bool WifiManager::requestReconnect() { return scheduleConnect(); }
