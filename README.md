@@ -1,322 +1,68 @@
 # MAXsi Print Server
 
-**Bahasa Indonesia** | [English](README.en.md)
+**Bahasa Indonesia** · [English](README.en.md)
 
-MAXsi Print Server adalah perangkat print server berbasis ESP32 yang mengubah printer Bluetooth Classic SPP menjadi printer jaringan TCP/IP, sehingga dapat digunakan oleh beberapa perangkat Android, Windows, dan Linux melalui jaringan lokal tanpa komputer perantara.
-
-## 1. Tujuan Proyek
-
-- Mengubah printer Bluetooth menjadi printer jaringan.
-- Mendukung RAW TCP Printing melalui port 9100.
-- Mendukung printer thermal ESC/POS.
-- Mendukung printer ESC/P2 yang memiliki koneksi Bluetooth SPP kompatibel.
-- Terintegrasi dengan MAXsi POS.
-- Beroperasi tanpa koneksi internet.
-- Menggunakan hardware murah dengan konsumsi daya rendah.
-- Beroperasi secara mandiri selama 24 jam.
-
-## 2. Hardware
-
-| Komponen | Spesifikasi |
-|---|---|
-| Mikrokontroler | ESP32 generasi original |
-| Modul | ESP32-WROOM-32E atau ESP32-WROVER-E |
-| Flash | 4 MB minimum, 16 MB direkomendasikan |
-| PSRAM | Opsional |
-| WiFi | 2.4 GHz |
-| Bluetooth | Classic SPP |
-| Power supply | USB 5V |
-| Printer target | Zjiang ZJ-5802 dan printer SPP kompatibel |
-
-ESP32-S3, ESP32-C3, dan ESP32-C6 tidak digunakan karena tidak mendukung Bluetooth Classic SPP.
-
-## 3. Arsitektur
+MAXsi Print Server membuat printer thermal Bluetooth Classic dapat digunakan
+sebagai printer jaringan. Aplikasi kasir mengirim data ESC/POS melalui TCP port
+9100, lalu ESP32 meneruskannya ke printer melalui Bluetooth SPP.
 
 ```text
-Android / Windows / Linux
-           |
-      WiFi / LAN
-           |
-     Router / AP
-           |
-      TCP :9100
-           |
-+------------------------+
-|   MAXsi Print Server   |
-|                        |
-|   TCP Server           |
-|        |               |
-|   Print Queue          |
-|        |               |
-|   Bluetooth SPP Client |
-+------------------------+
-           |
-    Bluetooth Classic
-           |
-      Printer Thermal
+MAXsi POS / aplikasi kasir
+          │
+          │ RAW TCP :9100
+          ▼
+        ESP32
+          │
+          │ Bluetooth Classic SPP
+          ▼
+    Printer thermal
 ```
 
-ESP32 bertindak sebagai transparent gateway. Data cetakan diteruskan tanpa mengubah format ESC/POS atau ESC/P2.
+Firmware tidak merender nota dan tidak mengubah isi data. Format ESC/POS tetap
+dibuat oleh aplikasi kasir.
 
-## 4. Technology Stack
+## Fitur
 
-- Bahasa: C++
-- Framework: Arduino ESP32
-- Build system: PlatformIO
-- Web interface: HTML, CSS, JavaScript vanilla
-- Configuration storage: NVS Preferences
-- File storage: LittleFS (opsional)
-- Network protocol: RAW TCP/IP
-- Bluetooth protocol: Classic SPP/RFCOMM
-- Multitasking: FreeRTOS
+- RAW TCP print server pada port 9100.
+- Bluetooth Classic SPP initiator berbasis API native ESP-IDF.
+- Streaming data tanpa batas tetap untuk ukuran total job.
+- Flow-control berdasarkan event SPP agar data menunggu ketika printer sibuk.
+- Reconnect Bluetooth dengan jeda bertahap.
+- Setup WiFi dan pemilihan printer melalui dashboard web.
+- Konfigurasi disimpan di NVS.
+- DHCP dan hostname lokal `maxsi-print.local`.
+- Dashboard memakai HTTP Digest Authentication.
+- Setup AP serta Bluetooth ESP32 tidak dibiarkan terbuka setelah konfigurasi.
+- Satu print job aktif pada satu waktu agar data antarkasir tidak tercampur.
 
-## 5. Library
+## Perangkat yang dibutuhkan
 
-| Library | Fungsi |
-|---|---|
-| WiFi.h | Koneksi WiFi |
-| WiFiManager | Captive portal dan konfigurasi WiFi |
-| WebServer.h | Web configuration server |
-| ESP-IDF Bluedroid SPP API | Bluetooth Classic SPP initiator dengan flow-control event-driven |
-| Preferences.h | Penyimpanan konfigurasi |
-| LittleFS.h | Penyimpanan aset web jika diperlukan |
-| ESPmDNS.h | Hostname jaringan lokal |
-| Update.h | Firmware update jika partisi mendukung OTA |
+- ESP32 original yang mendukung Bluetooth Classic, misalnya ESP32-WROOM-32.
+- Printer thermal dengan Bluetooth Classic SPP dan dukungan ESC/POS.
+- Catu daya 5 V yang stabil.
+- Jaringan WiFi 2,4 GHz.
 
-Prioritaskan library bawaan Arduino ESP32 dan hindari dependency yang tidak diperlukan.
+ESP32-S2, ESP32-S3, ESP32-C3, ESP32-C6, dan ESP32-H2 tidak dapat digunakan
+karena tidak memiliki Bluetooth Classic.
 
-## 6. Fitur Utama
+Proyek ini dikembangkan menggunakan printer `RPP02N`. Printer SPP lain dapat
+digunakan selama protokol dan proses pairing-nya kompatibel.
 
-### WiFi Management
+## Persiapan
 
-- WiFi Station Mode.
-- Access Point untuk konfigurasi awal.
-- Captive portal.
-- Scan jaringan WiFi.
-- DHCP dan static IP.
-- Automatic reconnect.
-- Penyimpanan SSID dan password.
-- Hostname: maxsi-print.local.
-- Fallback configuration mode.
+Proyek menggunakan PlatformIO. Salin konfigurasi contoh sebelum build:
 
-### Bluetooth Management
-
-- Scan perangkat Bluetooth Classic.
-- Menampilkan nama dan MAC address perangkat.
-- Pemilihan printer melalui web interface.
-- Dukungan PIN pairing sesuai kemampuan perangkat.
-- Menyimpan MAC address printer.
-- Automatic reconnect.
-- Menampilkan status koneksi.
-- Disconnect dan penggantian printer.
-- Test print.
-
-### TCP Print Server
-
-- Default TCP port: 9100.
-- Menerima RAW binary data.
-- Mendukung ESC/POS dan ESC/P2.
-- Tidak melakukan parsing atau rendering cetakan.
-- Tidak mengubah encoding data.
-- Mendukung beberapa TCP client melalui antrean.
-- Mencegah data cetakan antar-client tercampur.
-- Connection timeout.
-- Backpressure dan bounded buffer.
-- Menolak pekerjaan baru jika antrean penuh.
-
-Satu koneksi TCP dianggap sebagai satu print job. Client menutup koneksi setelah selesai mengirim seluruh data cetakan.
-
-### Web Configuration
-
-Web interface harus ringan, responsif, dan dapat diakses melalui browser Android maupun desktop.
-
-Menu:
-
-**Dashboard**
-
-- Status perangkat.
-- Alamat IP.
-- Status WiFi.
-- Status Bluetooth.
-- Nama printer.
-- Free heap.
-- Minimum free heap.
-- Flash usage.
-- Uptime.
-- Jumlah print job.
-- Status antrean.
-
-**WiFi Settings**
-
-- Scan WiFi.
-- SSID.
-- Password.
-- DHCP/static IP.
-- IP address.
-- Gateway.
-- Subnet mask.
-- DNS.
-
-**Printer Settings**
-
-- Scan Bluetooth.
-- Nama printer.
-- MAC address.
-- PIN Bluetooth.
-- TCP port.
-- Connection timeout.
-- Test print.
-- Disconnect printer.
-
-**System Settings**
-
-- Device name.
-- Restart device.
-- Factory reset.
-- Firmware version.
-- Firmware update jika didukung.
-- Authentication.
-
-## 7. Initial Setup
-
-1. Nyalakan ESP32.
-2. ESP32 memeriksa konfigurasi yang tersimpan.
-3. Jika belum dikonfigurasi, aktifkan Access Point.
-4. Hubungkan HP ke WiFi MAXsi-Print-Setup.
-5. Buka captive portal atau http://192.168.4.1.
-6. Pilih jaringan WiFi.
-7. Masukkan password WiFi.
-8. Scan dan pilih printer Bluetooth.
-9. Simpan konfigurasi.
-10. ESP32 terhubung ke jaringan lokal.
-11. ESP32 terhubung ke printer Bluetooth.
-12. TCP Print Server siap digunakan.
-
-Access Point konfigurasi harus dilindungi password dan dinonaktifkan setelah konfigurasi berhasil.
-
-## 8. Memory Management
-
-Flash dan RAM merupakan resource terbatas. Firmware harus dioptimalkan untuk penggunaan jangka panjang.
-
-- Hindari React, Vue, Bootstrap, dan framework frontend besar.
-- Gunakan HTML, CSS, dan JavaScript vanilla.
-- Simpan aset web di flash.
-- Gunakan gzip compression jika diperlukan.
-- Hindari alokasi memory dinamis berlebihan.
-- Hindari penggunaan String berulang untuk data cetakan.
-- Gunakan fixed-size buffer.
-- Batasi jumlah TCP client.
-- Batasi kapasitas print queue.
-- Gunakan streaming dan backpressure untuk data cetakan besar.
-- Jangan menyimpan seluruh cetakan ke RAM tanpa batas.
-- Gunakan PSRAM jika tersedia.
-- Pantau internal free heap secara berkala.
-- Hindari penulisan flash untuk setiap print job.
-
-### Flash Partition
-
-ESP32 4 MB:
-
-- Gunakan Huge APP 3 MB jika firmware tidak cukup pada partisi default.
-- OTA tidak tersedia pada skema Huge APP standar.
-
-ESP32 8 MB atau 16 MB:
-
-- Gunakan custom partition table.
-- Sediakan dua partisi aplikasi untuk OTA.
-- Sediakan NVS dan filesystem sesuai kebutuhan.
-
-Ukuran partisi harus disesuaikan dengan hasil kompilasi firmware.
-
-## 9. Reliability
-
-Perangkat harus mampu menangani kondisi berikut:
-
-- Printer Bluetooth mati.
-- Printer Bluetooth kehilangan koneksi.
-- WiFi terputus.
-- Router restart.
-- TCP client terputus.
-- Beberapa kasir mencetak bersamaan.
-- Print queue penuh.
-- ESP32 restart.
-- Konfigurasi tidak valid.
-
-Gunakan state machine dan non-blocking operation sejauh memungkinkan.
-
-Jangan otomatis mengulang seluruh print job yang sudah terkirim sebagian karena dapat menyebabkan nota tercetak ganda.
-
-Status pengiriman data tidak boleh dianggap sebagai konfirmasi bahwa printer telah selesai mencetak.
-
-## 10. Security
-
-- Web configuration menggunakan autentikasi.
-- Setup Access Point menggunakan password.
-- Password WiFi tidak ditampilkan dalam log.
-- Password dan PIN tidak dikirim kembali melalui API status.
-- Factory reset membutuhkan konfirmasi.
-- TCP print server hanya digunakan dalam jaringan lokal tepercaya.
-- Jangan mengekspos port 9100 ke internet.
-- Validasi seluruh input konfigurasi.
-- Batasi jumlah koneksi dan ukuran data.
-
-## 11. Struktur Project
-
-```text
-maxsi-print-server/
-├── platformio.ini
-├── README.md
-├── partitions.csv
-├── include/
-│   ├── config.h
-│   └── constants.h
-├── src/
-│   ├── main.cpp
-│   ├── wifi_manager.cpp
-│   ├── bluetooth_manager.cpp
-│   ├── print_server.cpp
-│   ├── print_queue.cpp
-│   ├── web_server.cpp
-│   ├── config_manager.cpp
-│   └── system_monitor.cpp
-├── data/
-│   ├── index.html
-│   ├── style.css
-│   └── app.js
-└── test/
+```bash
+cp include/config.example.h include/config.h
 ```
 
-## 12. Integrasi MAXsi POS
+Sesuaikan nilai pada `include/config.h`, terutama password Setup AP dan
+dashboard. File ini diabaikan Git dan tidak boleh dimasukkan ke repository.
 
-MAXsi POS mengirimkan data cetakan melalui TCP Socket.
+Fresh clone tetap dapat dikompilasi tanpa `config.h` menggunakan nilai dari
+`config.example.h`, tetapi nilai contoh harus diganti sebelum perangkat dipakai.
 
-Default configuration:
-
-```text
-Connection : TCP/IP
-IP Address  : 192.168.1.100
-Port        : 9100
-Protocol    : ESC/POS
-```
-
-Contoh Android Kotlin:
-
-```kotlin
-Socket().use { socket ->
-    socket.connect(
-        InetSocketAddress("192.168.1.100", 9100),
-        5000
-    )
-    socket.getOutputStream().write(printData)
-    socket.getOutputStream().flush()
-}
-```
-
-Operasi socket dijalankan pada background thread.
-
-Formatter ESC/POS tetap berada di aplikasi MAXsi POS. ESP32 hanya bertanggung jawab terhadap transport data.
-
-## 13. Build and Upload
+## Build dan upload
 
 Build firmware:
 
@@ -324,101 +70,163 @@ Build firmware:
 pio run
 ```
 
-Upload firmware:
+Upload ke ESP32:
 
 ```bash
 pio run -t upload
 ```
 
-Upload filesystem jika menggunakan LittleFS:
-
-```bash
-pio run -t uploadfs
-```
+Jika pengguna belum memiliki akses ke port serial, jalankan perintah melalui
+grup `dialout` atau login ulang setelah menambahkan pengguna ke grup tersebut.
 
 Serial monitor:
 
 ```bash
-pio device monitor -b 115200
+pio device monitor --baud 115200
 ```
 
-## 14. Development Roadmap
+Board menggunakan partisi Huge APP 3 MB. Skema ini memberi ruang lebih besar
+untuk firmware, tetapi tidak menyediakan dua slot aplikasi untuk OTA.
 
-### Phase 1 — Core Gateway
+## Konfigurasi awal
 
-- WiFi connection.
-- Bluetooth SPP client.
-- TCP server port 9100.
-- RAW data forwarding.
-- Test print Zjiang ZJ-5802.
+Saat belum memiliki konfigurasi WiFi, ESP32 membuat Setup AP.
 
-### Phase 2 — Configuration
+1. Hubungkan HP atau laptop ke Setup AP yang muncul.
+2. Buka `http://192.168.4.1/`.
+3. Login ke dashboard.
+4. Isi SSID dan password WiFi, lalu simpan.
+5. Catat IP LAN yang ditampilkan sebelum Setup AP ditutup.
+6. Buka dashboard melalui IP LAN atau `http://maxsi-print.local/`.
+7. Jalankan scan Bluetooth.
+8. Pilih printer, isi PIN jika diperlukan, lalu simpan.
+9. Tunggu status printer menjadi **Terhubung**.
 
-- Captive portal.
-- Web interface.
-- Bluetooth scanning.
-- Persistent configuration.
-- DHCP dan static IP.
+Setup AP tetap tersedia sebentar setelah WiFi berhasil tersambung agar alamat IP
+LAN dapat dilihat. Setelah itu AP dimatikan dan dashboard tetap berjalan di LAN.
 
-### Phase 3 — Reliability
+ESP32 bertindak sebagai Bluetooth master. Nama Bluetooth ESP32 sendiri dibuat
+tidak terlihat agar perangkat lain tidak mencoba melakukan pairing dengannya.
 
-- Automatic reconnect.
-- Print queue.
-- Timeout handling.
-- Memory optimization.
-- Multi-client support.
-- Long-duration stability testing.
+## Menghubungkan aplikasi POS
 
-### Phase 4 — Production
+Gunakan koneksi RAW/AppSocket/JetDirect:
 
-- Web authentication.
-- Firmware update.
-- Factory reset.
-- Hardware enclosure.
-- Integrasi MAXsi POS.
-- Pengujian penggunaan 24/7.
+```text
+Host     : IP ESP32
+Port     : 9100
+Protocol : RAW TCP
+Format   : ESC/POS
+```
 
-## 15. Development Principles
+Contoh Kotlin:
 
-- Lightweight.
-- Low latency.
-- Low memory usage.
-- Minimal dependencies.
-- Offline first.
-- Reliable.
-- Modular.
-- No unnecessary abstraction.
-- No cloud dependency.
+```kotlin
+Socket().use { socket ->
+    socket.connect(InetSocketAddress("192.168.57.110", 9100), 5000)
+    socket.getOutputStream().use { output ->
+        output.write(printData)
+        output.flush()
+    }
+}
+```
 
-## Project Status
+Jalankan operasi socket pada background thread. Tutup output stream setelah
+seluruh data nota dikirim agar ESP32 dapat menyelesaikan job tersebut.
 
-Phase 1 in development — gateway memakai native ESP-IDF SPP initiator,
-flow-control congestion event-driven, reconnect bertahap, dan streaming TCP
-tanpa batas ukuran total job.
+Jangan mengirim PDF, PostScript, IPP, LPD, atau halaman HTML langsung ke port
+9100. Printer menerima byte ESC/POS yang sudah siap cetak.
 
-### Menjalankan Phase 1
+## Cara kerja pengiriman
 
-1. Salin `include/config.example.h` menjadi `include/config.h`.
-2. Ganti password setup AP dan dashboard di `include/config.h`.
-3. Build firmware dengan `pio run`.
-4. Setelah memastikan board dan port benar, upload dengan `pio run -t upload`.
-5. Pantau setup AP melalui `pio device monitor -b 115200`.
-6. Hubungkan perangkat ke setup AP lalu buka `http://192.168.4.1`.
-7. Simpan WiFi dan pilih printer dari hasil scan Bluetooth.
+Satu koneksi TCP dianggap sebagai satu print job. Data dibaca menggunakan buffer
+tetap dan diteruskan secara bertahap ke SPP. Ketika buffer Bluetooth penuh,
+pembacaan TCP menunggu sampai event congestion menyatakan jalur siap kembali.
 
-`include/config.h` diabaikan Git karena berisi konfigurasi rahasia lokal.
-Fresh clone tanpa file tersebut tetap dapat dibangun menggunakan
-`config.example.h`, tetapi compiler akan menampilkan warning dan nilai contoh
-wajib diganti sebelum perangkat digunakan di production.
+Ukuran chunk internal bukan batas ukuran nota. Aplikasi boleh mengirim job yang
+lebih besar selama koneksi tetap aktif. Firmware tidak menyimpan seluruh nota di
+RAM.
 
-Konfigurasi disimpan di NVS Preferences dan tidak perlu dikompilasi ke firmware.
-Setelah WiFi tersambung, setup AP dinonaktifkan tetapi dashboard tetap aktif
-melalui alamat IP perangkat di jaringan lokal.
-Implementasi Phase 1 menerima satu TCP print job pada satu waktu agar data dari
-beberapa client tidak tercampur. Antrean multi-client merupakan bagian Phase 3.
+Job yang sudah terkirim sebagian tidak diulang otomatis karena dapat membuat
+nota tercetak dua kali. Status terkirim ke SPP juga bukan bukti bahwa mekanisme
+printer telah selesai mencetak kertas.
 
-## Developer
+## Dashboard
 
-MAXsi.ID
+Dashboard menampilkan:
 
-MAXsi Print Server — Bluetooth to Network Printing Gateway.
+- status WiFi dan alamat IP;
+- status serta nama printer Bluetooth;
+- kondisi TCP port 9100;
+- jumlah dan hasil job terakhir;
+- free heap, minimum free heap, dan uptime.
+
+Dashboard tetap dapat digunakan ketika printer mati atau terputus. Kegagalan
+printer hanya menandai job sebagai gagal dan tidak seharusnya mematikan web.
+
+## Pemecahan masalah
+
+### Dashboard tidak dapat dibuka
+
+- Pastikan menggunakan `http://`, bukan `https://`.
+- Coba alamat IP LAN jika `maxsi-print.local` tidak dapat di-resolve.
+- Periksa IP baru pada Setup AP atau daftar DHCP router.
+- Pastikan ESP32 tidak mengalami brownout atau restart berulang.
+
+### Printer selalu terputus
+
+- Putuskan printer dari HP atau perangkat lain; banyak printer hanya menerima
+  satu koneksi Bluetooth.
+- Scan ulang dan pilih printer agar nama serta MAC tersimpan bersama.
+- Isi PIN pairing yang sesuai dengan printer.
+- Matikan lalu nyalakan printer jika modul Bluetooth-nya masih menahan koneksi
+  sebelumnya.
+
+### Job 0 byte
+
+Client membuka port tetapi menutupnya tanpa mengirim payload. Periksa apakah
+aplikasi menggunakan RAW TCP dan benar-benar menulis data ESC/POS.
+
+### Cetakan berhenti di tengah
+
+- Pastikan catu daya ESP32 stabil.
+- Periksa apakah printer tetap berstatus terhubung.
+- Pastikan aplikasi tidak memutus socket sebelum seluruh data selesai dikirim.
+- Lihat hasil job dan minimum free heap pada dashboard.
+
+## Keamanan
+
+- Jangan mengekspos port 80 atau 9100 langsung ke internet.
+- Gunakan proyek ini hanya pada jaringan lokal tepercaya.
+- Ganti seluruh password contoh sebelum perangkat digunakan.
+- Jangan menaruh password WiFi, PIN printer, token, atau private key di Git.
+
+## Struktur sumber
+
+```text
+include/
+├── bluetooth_manager.h
+├── config.example.h
+├── config_manager.h
+├── print_server.h
+├── web_server.h
+└── wifi_manager.h
+
+src/
+├── bluetooth_manager.cpp
+├── config_manager.cpp
+├── main.cpp
+├── print_server.cpp
+├── web_server.cpp
+└── wifi_manager.cpp
+```
+
+## Status
+
+Gateway WiFi ke Bluetooth SPP, dashboard, konfigurasi NVS, reconnect, dan
+streaming TCP sudah berjalan. Pengujian jangka panjang dan variasi printer lain
+masih diperlukan sebelum firmware dianggap siap untuk penggunaan produksi 24/7.
+
+## Lisensi
+
+Belum ditentukan.
