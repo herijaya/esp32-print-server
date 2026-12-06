@@ -21,7 +21,9 @@ void WifiManager::begin() {
 
   WiFi.mode(config_.hasWifi() ? WIFI_AP_STA : WIFI_AP);
   WiFi.setHostname(MAXSI_DEVICE_NAME);
-  WiFi.setAutoReconnect(true);
+  // Retry dijadwalkan oleh koordinator agar WiFi dan Bluetooth tidak berebut
+  // radio saat keduanya terputus.
+  WiFi.setAutoReconnect(false);
   WiFi.persistent(false);
   WiFi.setSleep(false);
   WiFi.setTxPower(WIFI_POWER_11dBm);
@@ -37,6 +39,7 @@ void WifiManager::connect() {
     startAccessPoint();
     return;
   }
+  last_attempt_ms_ = millis();
   WiFi.mode(WIFI_AP_STA);
   Serial.printf("[WiFi] Menghubungkan ke %s\n", config_.wifiSsid().c_str());
   WiFi.begin(config_.wifiSsid().c_str(), config_.wifiPassword().c_str());
@@ -61,7 +64,6 @@ void WifiManager::connect() {
     Serial.println("[WiFi] Belum terhubung; akan mencoba kembali");
     startAccessPoint();
   }
-  last_attempt_ms_ = millis();
 }
 
 void WifiManager::loop() {
@@ -71,10 +73,8 @@ void WifiManager::loop() {
         static_cast<int32_t>(millis() - ap_stop_at_ms_) >= 0) {
       stopAccessPoint();
     }
-  } else if (config_.hasWifi() && !connecting_ &&
-             millis() - last_attempt_ms_ >= kWifiRetryIntervalMs) {
+  } else if (config_.hasWifi()) {
     stopMdns();
-    scheduleConnect();
   } else if (!config_.hasWifi()) {
     startAccessPoint();
   }
@@ -90,16 +90,27 @@ bool WifiManager::connected() const { return WiFi.status() == WL_CONNECTED; }
 
 bool WifiManager::connecting() const { return connecting_; }
 
+bool WifiManager::reconnectNeeded() const {
+  return config_.hasWifi() && !connected();
+}
+
+bool WifiManager::reconnectDue(uint32_t now_ms) const {
+  return reconnectNeeded() && !connecting_ &&
+         now_ms - last_attempt_ms_ >= kReconnectIntervalMs;
+}
+
+bool WifiManager::requestReconnect() { return scheduleConnect(); }
+
 bool WifiManager::scheduleConnect() {
   if (connecting_ || !config_.hasWifi()) {
     return false;
   }
+  last_attempt_ms_ = millis();
   connecting_ = true;
   const BaseType_t created =
       xTaskCreate(connectTask, "wifi-connect", 4096, this, 1, nullptr);
   if (created != pdPASS) {
     connecting_ = false;
-    last_attempt_ms_ = millis();
     Serial.println("[WiFi] Gagal membuat background reconnect task");
     return false;
   }

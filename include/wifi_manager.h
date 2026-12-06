@@ -14,6 +14,9 @@ class WifiManager {
   void applyConfiguration();
   bool connected() const;
   bool connecting() const;
+  bool reconnectNeeded() const;
+  bool reconnectDue(uint32_t now_ms) const;
+  bool requestReconnect();
   bool accessPointActive() const;
   String accessPointSsid() const;
 

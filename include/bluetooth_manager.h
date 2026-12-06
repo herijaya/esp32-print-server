@@ -25,6 +25,9 @@ class BluetoothManager {
   bool startScan();
   bool scanning() const;
   bool connecting() const;
+  bool reconnectNeeded() const;
+  bool reconnectDue(uint32_t now_ms) const;
+  bool requestReconnect();
   std::vector<DeviceInfo> scanResults() const;
 
  private:
@@ -46,8 +49,6 @@ class BluetoothManager {
   ConfigManager& config_;
   uint32_t last_attempt_ms_ = 0;
   uint32_t connect_started_ms_ = 0;
-  uint32_t retry_delay_ms_ = 5000;
-  uint8_t retry_step_ = 0;
   uint32_t spp_handle_ = 0;
   esp_bd_addr_t target_address_ = {};
   char pin_[17] = {};

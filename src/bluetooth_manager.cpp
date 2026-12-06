@@ -7,13 +7,13 @@
 #include "esp32-hal-bt.h"
 #include "esp_bt_device.h"
 #include "app_config.h"
+#include "constants.h"
 
 namespace maxsi {
 namespace {
 constexpr size_t kSppChunkSize = 256;
 constexpr uint32_t kWriteTimeoutMs = 5000;
 constexpr uint32_t kConnectTimeoutMs = 15000;
-constexpr uint32_t kRetryDelaysMs[] = {5000, 15000, 60000, 300000};
 
 String addressToString(const uint8_t* address) {
   char text[18];
@@ -71,8 +71,6 @@ void BluetoothManager::loop() {
       connectionFailed("timeout koneksi");
     return;
   }
-  if (config_.hasPrinter() && millis() - last_attempt_ms_ >= retry_delay_ms_)
-    scheduleConnect();
 }
 
 bool BluetoothManager::connected() const { return connected_; }
@@ -127,8 +125,6 @@ void BluetoothManager::applyConfiguration() {
   if (connected_ && spp_handle_) esp_spp_disconnect(spp_handle_);
   connected_ = false;
   connecting_ = false;
-  retry_step_ = 0;
-  retry_delay_ms_ = 0;
   last_attempt_ms_ = millis();
   scheduleConnect();
 }
@@ -148,6 +144,17 @@ bool BluetoothManager::startScan() {
 bool BluetoothManager::scanning() const { return scanning_; }
 bool BluetoothManager::connecting() const { return connecting_; }
 
+bool BluetoothManager::reconnectNeeded() const {
+  return initialized_ && config_.hasPrinter() && !connected_ && !scanning_;
+}
+
+bool BluetoothManager::reconnectDue(uint32_t now_ms) const {
+  return reconnectNeeded() && !connecting_ &&
+         now_ms - last_attempt_ms_ >= kReconnectIntervalMs;
+}
+
+bool BluetoothManager::requestReconnect() { return scheduleConnect(); }
+
 std::vector<BluetoothManager::DeviceInfo> BluetoothManager::scanResults() const {
   std::vector<DeviceInfo> copy;
   if (xSemaphoreTake(scan_mutex_, pdMS_TO_TICKS(100)) == pdTRUE) {
@@ -159,6 +166,7 @@ std::vector<BluetoothManager::DeviceInfo> BluetoothManager::scanResults() const 
 
 bool BluetoothManager::scheduleConnect() {
   if (!initialized_ || connecting_ || scanning_ || connected_ || !config_.hasPrinter()) return false;
+  last_attempt_ms_ = millis();
   if (config_.printerMac().isEmpty()) {
     connectionFailed("MAC printer kosong; scan dan pilih printer");
     return false;
@@ -171,7 +179,7 @@ bool BluetoothManager::scheduleConnect() {
   address.toEspBdAddr(target_address_);
   configureLegacyPin();
   connecting_ = true;
-  connect_started_ms_ = last_attempt_ms_ = millis();
+  connect_started_ms_ = millis();
   Serial.printf("[BT] SDP discovery ke %s\n", config_.printerMac().c_str());
   if (esp_spp_start_discovery(target_address_) != ESP_OK) {
     connectionFailed("gagal memulai SDP discovery");
@@ -184,12 +192,9 @@ void BluetoothManager::connectionFailed(const char* reason) {
   connecting_ = false;
   connected_ = false;
   spp_handle_ = 0;
-  last_attempt_ms_ = millis();
-  retry_delay_ms_ = kRetryDelaysMs[min(static_cast<size_t>(retry_step_),
-      sizeof(kRetryDelaysMs) / sizeof(kRetryDelaysMs[0]) - 1)];
-  if (retry_step_ < 3) ++retry_step_;
-  Serial.printf("[BT] %s; retry %lu detik\n", reason,
-                static_cast<unsigned long>(retry_delay_ms_ / 1000));
+  Serial.printf("[BT] %s; retry tetap %lu detik dari percobaan terakhir\n",
+                reason,
+                static_cast<unsigned long>(kReconnectIntervalMs / 1000));
 }
 
 void BluetoothManager::gapCallback(esp_bt_gap_cb_event_t event, esp_bt_gap_cb_param_t* param) {
@@ -250,8 +255,6 @@ void BluetoothManager::handleSppEvent(esp_spp_cb_event_t event, esp_spp_cb_param
         spp_handle_ = param->open.handle;
         connected_ = true;
         connecting_ = false;
-        retry_step_ = 0;
-        retry_delay_ms_ = kRetryDelaysMs[0];
         xEventGroupClearBits(events_, kDisconnectedBit);
         xEventGroupSetBits(events_, kWritableBit);
         Serial.println("[BT] Printer terhubung via native SPP");
@@ -263,6 +266,7 @@ void BluetoothManager::handleSppEvent(esp_spp_cb_event_t event, esp_spp_cb_param
       spp_handle_ = 0;
       xEventGroupClearBits(events_, kWritableBit);
       xEventGroupSetBits(events_, kDisconnectedBit);
+      last_attempt_ms_ = millis();
       connectionFailed("printer memutus koneksi");
       break;
     case ESP_SPP_WRITE_EVT:

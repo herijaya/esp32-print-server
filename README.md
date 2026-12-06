@@ -27,7 +27,8 @@ dibuat oleh aplikasi kasir.
 - Bluetooth Classic SPP initiator berbasis API native ESP-IDF.
 - Streaming data tanpa batas tetap untuk ukuran total job.
 - Flow-control berdasarkan event SPP agar data menunggu ketika printer sibuk.
-- Reconnect Bluetooth dengan jeda bertahap.
+- Reconnect WiFi dan Bluetooth dengan interval tetap 35 detik.
+- Percobaan reconnect WiFi dan Bluetooth bergantian jika keduanya terputus.
 - Setup WiFi dan pemilihan printer melalui dashboard web.
 - Konfigurasi disimpan di NVS.
 - DHCP dan hostname lokal `maxsi-print.local`.
