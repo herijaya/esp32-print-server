@@ -4,7 +4,23 @@
 
 MAXsi Print Server is an ESP32-based print server that turns a Bluetooth
 Classic SPP printer into a TCP/IP network printer. Android, Windows, and Linux
-devices can print over a local network without an intermediary computer.
+devices can print over a local network without an intermediary computer. It was
+developed for the [MAXsi POS](https://github.com/maxsipos/) cashier application
+ecosystem and works with other applications that send ESC/POS over RAW TCP.
+
+## Quick Start
+
+```bash
+git clone https://github.com/herijaya/esp32-print-server.git
+cd esp32-print-server
+cp include/config.example.h include/config.h
+pio run -t upload
+pio device monitor --baud 115200
+```
+
+Connect a phone or laptop to the Setup AP, open `http://192.168.4.1/`, then
+configure WiFi and select the Bluetooth printer. Use a 5 V, 1 A minimum power
+adapter during setup and normal operation.
 
 ## 1. Project Goals
 

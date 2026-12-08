@@ -4,7 +4,24 @@
 
 MAXsi Print Server membuat printer thermal Bluetooth Classic dapat digunakan
 sebagai printer jaringan. Aplikasi kasir mengirim data ESC/POS melalui TCP port
-9100, lalu ESP32 meneruskannya ke printer melalui Bluetooth SPP.
+9100, lalu ESP32 meneruskannya ke printer melalui Bluetooth SPP. Proyek ini
+dikembangkan untuk kebutuhan aplikasi kasir
+[MAXsi POS](https://github.com/maxsipos/) dan dapat digunakan oleh aplikasi lain
+yang mengirim data ESC/POS melalui RAW TCP.
+
+## Quick Start
+
+```bash
+git clone https://github.com/herijaya/esp32-print-server.git
+cd esp32-print-server
+cp include/config.example.h include/config.h
+pio run -t upload
+pio device monitor --baud 115200
+```
+
+Setelah ESP32 menyala, hubungkan HP/laptop ke Setup AP, buka
+`http://192.168.4.1/`, lalu atur WiFi dan pilih printer Bluetooth. Gunakan
+adaptor 5 V minimal 1 A selama setup dan pemakaian.
 
 ```text
 MAXsi POS / aplikasi kasir
@@ -239,6 +256,26 @@ src/
 Gateway WiFi ke Bluetooth SPP, dashboard, konfigurasi NVS, reconnect, dan
 streaming TCP sudah berjalan. Pengujian jangka panjang dan variasi printer lain
 masih diperlukan sebelum firmware dianggap siap untuk penggunaan produksi 24/7.
+
+## Status pengujian
+
+- Board pengembangan: ESP32 original keluarga WROOM-32.
+- Printer pengembangan: thermal Bluetooth Classic SPP `RPP02N`.
+- Input cetak: ESC/POS melalui RAW TCP port `9100`.
+- Skenario yang dicakup: reconnect WiFi, reconnect Bluetooth, antrean job, dan
+  pemulihan sesi Bluetooth yang macet.
+
+Model board dan printer lain dapat digunakan bila mendukung Bluetooth Classic
+SPP, tetapi tetap perlu diuji pada perangkat masing-masing.
+
+## Proyek terkait
+
+- [TCP/IP Printer Server](https://github.com/herijaya/tcp-ip-printer-server) —
+  alternatif berbasis PC Linux untuk beban dan antrean yang lebih besar.
+- [ESC/P2 Printer Emulator](https://github.com/herijaya/printer-emulator-esc-p2)
+  — preview hasil cetak ESC/P2 tanpa printer fisik.
+- [MAXsi POS](https://github.com/maxsipos/) — ekosistem aplikasi kasir yang
+  menjadi kebutuhan awal proyek ini.
 
 ## Lisensi
 
