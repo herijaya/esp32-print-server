@@ -46,8 +46,13 @@ dibuat oleh aplikasi kasir.
 
 - ESP32 original yang mendukung Bluetooth Classic, misalnya ESP32-WROOM-32.
 - Printer thermal dengan Bluetooth Classic SPP dan dukungan ESC/POS.
-- Catu daya 5 V yang stabil.
+- **Adaptor 5 V minimal 1 A wajib digunakan.**
 - Jaringan WiFi 2,4 GHz.
+
+> [!WARNING]
+> Jangan mengandalkan daya dari port USB yang tidak stabil. Gunakan adaptor
+> 5 V dengan arus minimal 1 A untuk mencegah brownout, restart berulang, koneksi
+> Bluetooth terputus, atau cetakan berhenti di tengah.
 
 ESP32-S2, ESP32-S3, ESP32-C3, ESP32-C6, dan ESP32-H2 tidak dapat digunakan
 karena tidak memiliki Bluetooth Classic.
@@ -197,7 +202,7 @@ aplikasi menggunakan RAW TCP dan benar-benar menulis data ESC/POS.
 
 ### Cetakan berhenti di tengah
 
-- Pastikan catu daya ESP32 stabil.
+- Pastikan ESP32 memakai adaptor 5 V minimal 1 A yang stabil.
 - Periksa apakah printer tetap berstatus terhubung.
 - Pastikan aplikasi tidak memutus socket sebelum seluruh data selesai dikirim.
 - Lihat hasil job dan minimum free heap pada dashboard.

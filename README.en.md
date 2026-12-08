@@ -27,8 +27,13 @@ devices can print over a local network without an intermediary computer.
 | PSRAM | Optional |
 | WiFi | 2.4 GHz |
 | Bluetooth | Classic SPP |
-| Power supply | USB 5 V |
+| Power supply | **5 V adapter rated at 1 A minimum (required)** |
 | Target printer | Zjiang ZJ-5802 and compatible SPP printers |
+
+> [!WARNING]
+> Do not rely on an unstable USB port for power. A stable 5 V adapter rated at
+> 1 A or higher is required to prevent brownouts, repeated restarts, Bluetooth
+> disconnections, or interrupted print jobs.
 
 ESP32-S3, ESP32-C3, and ESP32-C6 are not used because they do not support
 Bluetooth Classic SPP.
